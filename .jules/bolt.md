@@ -25,3 +25,7 @@ This journal records critical learnings, architectural insights, and performance
 ## 2026-11-19 - Byte-Level Track Splice Beats mido Round-Trip for Meta Event Injection
 **Learning:** Even with an in-memory handoff, parsing a pretty_midi-serialized song back through `mido.MidiFile` and saving it again to inject chord markers costs as much as writing the file (60k messages ≈ 370ms). Serializing only a marker-only `MTrk` chunk with mido and splicing it after a patched `MThd` header (format promoted 0→1, track count +1) reduces that step to ~4ms (~100x) with byte-identical note tracks. Note-event bulk rounds trips through mido are pure overhead when only a few meta messages change.
 **Action:** When adding a small number of meta events to an already-serialized MIDI stream, emit only the new track chunk and splice it into the header rather than re-parsing and re-writing every message.
+
+## 2026-12-13 - Stream repeated arrangement notes into MIDIUtil
+
+Each looped part in Studio built a second full list of note tuples before MIDIUtil copied them into its own event storage. Yield those tuples in the same order, keeping the same loop-length and section-boundary rules. On a synthetic 512-bar export, peak traced allocation dropped from 12.33 MB to 10.62 MB without changing the MIDI bytes. MIDIUtil still holds its own score; this is not constant-memory MIDI export.
