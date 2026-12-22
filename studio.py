@@ -36,6 +36,22 @@ def get_output_path(filename):
 # --- PART 1: MIDI ENGINE ---
 
 
+def _loop_notes(pattern, section_len):
+    """Yield repeats in arrangement order, without staging the full section."""
+    if len(pattern) == 0:
+        return
+    last = max(pattern, key=lambda note: note[1])
+    loop_len = max(4, last[1] + last[2])
+
+    cursor = 0
+    while cursor < section_len:
+        for pitch, start, duration, velocity in pattern:
+            shifted = cursor + start
+            if shifted < section_len:
+                yield pitch, shifted, duration, velocity
+        cursor += loop_len
+
+
 def generate_midi():
     """Generates MIDI file from song_data and saves to songs/ directory."""
     output_path = get_output_path(song_data.FILENAME)
@@ -61,27 +77,12 @@ def generate_midi():
             # Find track info by ID via O(1) hash table lookup
             t_info = tracks_by_id[part["track_id"]]
 
-            notes = []
-
-            # Pattern (play once) vs Loop (fill entire section)
             if "pattern" in part:
                 notes = part["pattern"]
             elif "loop_pattern" in part:
-                pat = part["loop_pattern"]
-                section_len = section["length_bars"] * 4
-                cursor = 0
-
-                # Calculate loop length
-                loop_len = 4  # Default 1 bar
-                if len(pat) > 0:
-                    last_note_end = max(pat, key=lambda x: x[1])
-                    loop_len = max(4, last_note_end[1] + last_note_end[2])
-
-                while cursor < section_len:
-                    for p, t, d, v in pat:
-                        if cursor + t < section_len:
-                            notes.append((p, t + cursor, d, v))
-                    cursor += loop_len
+                notes = _loop_notes(part["loop_pattern"], section["length_bars"] * 4)
+            else:
+                continue
 
             # Write to MIDI file
             for pitch, start, dur, vel in notes:
